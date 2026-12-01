@@ -22,7 +22,7 @@ export default function Diagnostics({s,d,changeMode}:{s:Settings;d:Device;change
  const active=ready&&b.running;
  const now=()=>Math.round(performance.now()*1000);
  const apply=(e:Event)=>setDemo(prev=>applyEvent(prev,e));
- useEffect(()=>()=>{if(!sim)d.send("stop")},[sim,d.send]);
+ useEffect(()=>()=>{if(!sim&&d.connected)d.send("stop")},[sim,d.connected,d.send]);
  useEffect(()=>{if(seq<0)return;const id=setTimeout(()=>{const next=seq+1;setDemo(prev=>({...prev,leds:prev.leds.map((_,i)=>i===next)}));setSeq(next<4?next:-1)},600);return ()=>clearTimeout(id)},[seq]);
  function run(on:boolean){
    if(sim){setSeq(-1);setDemo(prev=>({...prev,running:on,synced:true,leds:prev.leds.map(()=>false),distance:{...prev.distance,quality:"unmeasured",cm:null}}))}

@@ -95,12 +95,12 @@ export class Session{
  private write(cmd:Command,id:number,params:Params={}){
    if(!this.writer)return;
    const epoch=this.epoch,line=frame(cmd,id,params);this.note("TX",line.trim());
-   void this.writer.write(new TextEncoder().encode(line)).catch(()=>{if(epoch===this.epoch)void this.close("Serial write failed")});
+   return this.writer.write(new TextEncoder().encode(line)).catch(()=>{if(epoch===this.epoch)void this.close("Serial write failed")});
  }
  send=(cmd:Exclude<Command,"hello">,params:Params={})=>{
    if(this.closing||this.data.state!=="ESP32 verified")return;
    if(this.pending.size>=24){this.update({error:"Waiting for device acknowledgements"});return}
-   const id=this.next++;this.pending.set(id,{cmd,want:cmd==="status"?"status":cmd==="ping"?"pong":"ack",sent:this.clock()});this.write(cmd,id,params);
+   const id=this.next++;this.pending.set(id,{cmd,want:cmd==="status"?"status":cmd==="ping"?"pong":"ack",sent:this.clock()});return this.write(cmd,id,params);
  };
  private tick(){
    const now=this.clock();
@@ -140,10 +140,10 @@ export class Session{
  }
  async disconnect(){
   if(this.data.state==="ESP32 verified"){
-    this.send("stop");
+    const stopped = this.send("stop");
     // Wait briefly for queued bytes to reach the board. Its independent
     // six-second lease also clears outputs after cable loss or a blocked write.
-    await Promise.race([this.writer?.ready,new Promise(resolve=>setTimeout(resolve,200))]);
+    await Promise.race([stopped,new Promise(resolve=>setTimeout(resolve,200))]);
   }
   await this.close();
  }

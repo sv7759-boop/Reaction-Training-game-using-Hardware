@@ -6,9 +6,9 @@ const bytes=(s:string)=>new TextEncoder().encode(s);
 const snapshot={type:"status",id:0,running:true,buttons:Array(8).fill(false),leds:Array(4).fill(false),enabled:[true,false],high:[false,false],raw:[1,0]} as const;
 const ready=(id:number)=>({type:"ready",device:"reaction-arena",firmware:"1.0.0",protocol:1,id});
 afterEach(()=>vi.useRealTimers());
-function mockPort(){
+function mockPort(onWrite?: (line:string)=>Promise<void>|undefined){
  let wire!:ReadableStreamDefaultController<Uint8Array>;const writes:string[]=[];
- const p={open:vi.fn(),close:vi.fn(),readable:new ReadableStream<Uint8Array>({start(c){wire=c}}),writable:new WritableStream<Uint8Array>({write(chunk){writes.push(new TextDecoder().decode(chunk))}})};
+ const p={open:vi.fn(),close:vi.fn(),readable:new ReadableStream<Uint8Array>({start(c){wire=c}}),writable:new WritableStream<Uint8Array>({write(chunk){const line=new TextDecoder().decode(chunk);writes.push(line);return onWrite?.(line)}})};
  return {p,writes,rx:(v:object)=>wire.enqueue(bytes(JSON.stringify(v)+"\n")),raw:(s:string)=>wire.enqueue(bytes(s)),drop:()=>wire.close()};
 }
 const flush=async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve()};
@@ -37,6 +37,22 @@ it("requires a correlated handshake, ignores malformed data, sends LED commands 
  await s.disconnect();expect(m.p.close).toHaveBeenCalledOnce();expect(m.p.readable.locked||m.p.writable.locked).toBe(false);expect(s.get().board.synced).toBe(false);
 });
 it("handles cancelled selection without a communication error",async()=>{const s=new Session();await s.connect(async()=>{throw new DOMException("cancelled","NotFoundError")});expect(s.get().state).toBe("Disconnected");expect(s.get().error).toBe("")});
+it("keeps the serial link open until the stop write completes",async()=>{
+ vi.useFakeTimers();
+ let finishWrite!:()=>void;
+ const stopWrite=new Promise<void>(resolve=>{finishWrite=resolve});
+ const m=mockPort(line=>JSON.parse(line).cmd==="stop"?stopWrite:undefined),s=new Session();
+ await s.connect(async()=>m.p);
+ m.rx(ready(JSON.parse(m.writes[0]).id));
+ await vi.advanceTimersByTimeAsync(0);
+ const disconnect=s.disconnect();
+ await vi.advanceTimersByTimeAsync(0);
+ expect(JSON.parse(m.writes.at(-1)!).cmd).toBe("stop");
+ expect(s.get().state).toBe("ESP32 verified");
+ finishWrite();
+ await disconnect;
+ expect(m.p.close).toHaveBeenCalledOnce();
+});
 it("recovers from cable loss and verifies a fresh port on reconnect",async()=>{const s=new Session(),m=mockPort();await s.connect(async()=>m.p);m.rx(ready(JSON.parse(m.writes[0]).id));await flush();m.drop();await flush();expect(s.get().state).toBe("Communication error");const next=mockPort();await s.connect(async()=>next.p);next.rx(ready(JSON.parse(next.writes[0]).id));await flush();expect(s.get().state).toBe("ESP32 verified");await s.close()});
 it("retries across board reset, then times out and releases the port",async()=>{vi.useFakeTimers();const s=new Session(),m=mockPort();await s.connect(async()=>m.p);await vi.advanceTimersByTimeAsync(2200);expect(m.writes.length).toBeGreaterThan(1);await vi.advanceTimersByTimeAsync(8100);expect(s.get().error).toMatch(/Handshake timed out/);expect(m.p.close).toHaveBeenCalledOnce()});
 it("times out an unacknowledged command on an open but unresponsive port",async()=>{vi.useFakeTimers();const s=new Session(),m=mockPort();await s.connect(async()=>m.p);m.rx(ready(JSON.parse(m.writes[0]).id));await flush();await vi.advanceTimersByTimeAsync(4000);expect(s.get().state).toBe("Communication error");expect(s.get().error).toContain("response timed out")});
