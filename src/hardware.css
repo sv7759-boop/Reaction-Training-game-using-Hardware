@@ -251,6 +251,71 @@
 .hw-reference a {
   color: var(--hw-cyan);
 }
+.hw-firmware-jump {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 12px;
+  border: 1px solid #355460;
+  border-radius: 4px;
+  color: var(--hw-cyan);
+  font-size: 14px;
+}
+.fw-guide { scroll-margin-top: 22px; }
+.fw-head { flex-wrap: wrap; }
+.fw-actions { flex-wrap: wrap; }
+.fw-actions .hw-link, .fw-file span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.fw-actions .hw-link { min-height: 34px; padding: 6px 10px; font-size: 13px; }
+.fw-actions a.hw-link { color: #90f4ed; background: #163237; border-color: #315e62; }
+.fw-body { padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.fw-file {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 4px;
+  border: 1px solid #314250;
+  background: #121e28;
+  color: #cbdbe4;
+  font: 14px Consolas, monospace;
+}
+.fw-file span:last-child { font: 13px system-ui, sans-serif; color: var(--hw-cyan); }
+.fw-file:hover, .hw-firmware-jump:hover, .fw-actions .hw-link:hover { border-color: var(--hw-cyan); }
+.fw-up { transform: rotate(180deg); }
+.fw-body pre {
+  overflow: auto;
+  margin: 0;
+  padding: 14px;
+  max-height: 380px;
+  border: 1px solid #233442;
+  border-radius: 4px;
+  background: #090f16;
+  color: #d4e3ed;
+  font: 13px/1.55 Consolas, monospace;
+  tab-size: 2;
+}
+.fw-keyword { color: #9ac4ff; }
+.fw-string { color: #aee79e; }
+.fw-number { color: #ffc281; }
+.fw-comment { color: #90a0b3; }
+.fw-status { margin: 0; font-size: 14px; color: var(--hw-cyan); }
+.hw-detail { padding: 11px 14px; background: #111b25; border: 1px solid #273744; border-radius: 4px; }
+.hw-detail summary { color: #e2edf6; font-weight: 650; font-size: 15px; cursor: pointer; }
+.hw-detail p, .hw-detail li { color: #bacbd8; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.hw-detail p { margin: 10px 0 3px; }
+.hw-detail ol { margin: 12px 0; padding-left: 22px; list-style: decimal; }
+.hw-detail li + li { margin-top: 7px; }
+.hw-detail b { color: #e3edf5; }
+.hw-detail a { color: var(--hw-cyan); }
+.fw-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.fw-topics { margin-top: 12px; }
+.fw-error { border-top: 1px solid #283540; padding: 10px 0 2px; margin-top: 9px; }
+.fw-error summary { font-weight: 500; color: #c8d7e2; }
 @media (max-width: 800px) {
   .hw-lower {
     grid-template-columns: 1fr;

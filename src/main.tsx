@@ -34,7 +34,8 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "./style.css";
 import Hardware from "./Hardware";
 import Game from "./Game";
-import { Diagnostics, SettingsPage, Stats } from "./Station";
+import Diagnostics from "./Diagnostics";
+import { SettingsPage, Stats } from "./Station";
 import { useDevice } from "./serial";
 import {
   defaults,
@@ -199,7 +200,7 @@ function App() {
               </div>
               <small>
                 <i className={"dot " + (d.connected ? "green" : "")} />
-                {d.connected ? "Connected" : "Disconnected"}
+                {d.state}
               </small>
               <button
                 onClick={d.toggle}
@@ -208,11 +209,7 @@ function App() {
               >
                 <Usb size={16} />
                 <span>
-                  {d.busy
-                    ? "Connecting…"
-                    : d.connected
-                      ? "Disconnect"
-                      : "Connect device"}
+                  {d.busy ? "Connecting…" : d.label}
                 </span>
               </button>
             </div>
@@ -245,7 +242,7 @@ function App() {
               <b>{pages[page]}</b>
             </div>
             <div className="topstatus">
-              <i className="dot green" /> Console online
+              <i className="dot green" /> Browser console ready
             </div>
           </header>
           <motion.div
@@ -318,7 +315,7 @@ function App() {
                       <small>ESP32 CONNECTION</small>
                       <b>
                         <i className={"dot " + (d.connected ? "green" : "")} />
-                        {d.connected ? "Connected" : "Disconnected"}
+                        {d.state}
                       </b>
                     </div>
                   </div>
@@ -362,7 +359,7 @@ function App() {
                 <Cards play={play} />
               ))}
             {page === 2 && <Hardware />}
-            {page === 3 && <Diagnostics s={s} d={d} />}{" "}
+            {page === 3 && <Diagnostics key={String(s.simulation) + String(d.connected)} s={s} d={d} changeMode={() => set({...s, simulation: !s.simulation})} />}{" "}
             {page === 4 && <Stats history={history} />}{" "}
             {page === 5 && <SettingsPage s={s} set={set} d={d} />}
             <footer>
@@ -387,3 +384,4 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+

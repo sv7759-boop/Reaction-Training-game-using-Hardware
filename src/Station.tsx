@@ -1,4 +1,4 @@
-import { useState } from "react";
+
 import {
   Activity,
   Cable,
@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import type { Device } from "./serial";
 import { colors, inks, type Match, type Settings } from "./model";
-import { GPIO } from "./gpio";
+
 export function SettingsPage({
   s,
   set,
@@ -96,151 +96,10 @@ export function SettingsPage({
         </h3>
         <p>ESP32-WROOM-32 · 115200 baud</p>
         <button className="ghost" disabled={d.busy} onClick={d.toggle}>
-          <Cable /> {d.connected ? "Disconnect" : "Connect device"}
+          <Cable /> {d.label}
         </button>
       </section>
     </div>
-  );
-}
-export function Diagnostics({ s, d }: { s: Settings; d: Device }) {
-  const [bits, setBits] = useState<Record<string, boolean>>({}),
-    [cm, setCm] = useState(24),
-    [raw, setRaw] = useState("");
-  function test(id: string) {
-    setBits({ ...bits, [id]: !bits[id] });
-    d.add("SIM", id + " " + (!bits[id] ? "active" : "idle"));
-  }
-  function probes(labels: string[], pins: number[], prefix: string) {
-    return (
-      <div className="probes">
-        {labels.map((v, i) => {
-          const id = prefix + " " + v;
-          return (
-            <button
-              key={v}
-              disabled={!s.simulation}
-              aria-pressed={s.simulation && !!bits[id]}
-              className={s.simulation && bits[id] ? "lit" : ""}
-              onClick={() => test(id)}
-            >
-              <i style={{ background: inks[i % 4] }} />
-              {v}
-              <small>GPIO {pins[i]}</small>
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-  return (
-    <>
-      <div className="station-grid">
-        <section className="surface">
-          <h2>
-            <Activity /> Controller inputs
-          </h2>
-          {(["player1", "player2"] as const).map((key, i) => (
-            <div key={key}>
-              <h3 className="subsection">{s.names[i]}</h3>
-              {probes(colors, Object.values(GPIO[key]), key)}
-            </div>
-          ))}
-        </section>
-        <section className="surface">
-          <h2>
-            <Radio /> Output & proximity
-          </h2>
-          <h3 className="subsection">Shared LEDs</h3>
-          {probes(colors, Object.values(GPIO.leds), "LED")}
-          <h3 className="subsection">Infrared detection</h3>
-          {probes(["Player 1 IR", "Player 2 IR"], Object.values(GPIO.ir), "IR")}
-        </section>
-        <section className="surface">
-          <h2>
-            <ScanLine /> Ultrasonic distance
-          </h2>
-          <strong className="reading">
-            {s.simulation ? cm : "—"} <small>cm</small>
-          </strong>
-          <div className="distance">
-            <i style={{ width: (s.simulation ? cm : 0) + "%" }} />
-          </div>
-          <label className="field">
-            {s.simulation
-              ? "Simulated hand position"
-              : "Awaiting firmware telemetry"}
-            <input
-              disabled={!s.simulation}
-              type="range"
-              min={2}
-              max={100}
-              value={cm}
-              onChange={(e) => setCm(+e.target.value)}
-              onPointerUp={() =>
-                d.add("SIM", "Ultrasonic reading " + cm + " cm")
-              }
-            />
-          </label>
-        </section>
-        <section className="surface">
-          <h2>
-            <Cable /> Device interface
-          </h2>
-          <p>
-            {d.connected ? "Serial port open" : "ESP32 disconnected"} · 115200
-            baud
-          </p>
-          <p>
-            {s.simulation
-              ? "Test controls generate local simulation events."
-              : "Live component decoding and LED commands await firmware integration."}
-          </p>
-          <button className="ghost" disabled={d.busy} onClick={d.toggle}>
-            {d.connected ? "Disconnect" : "Connect device"}
-          </button>
-        </section>
-      </div>
-      <section className="surface monitor">
-        <div className="flexline">
-          <h2>
-            <Terminal /> Serial monitor
-          </h2>
-          <button className="ghost" onClick={d.clear}>
-            <Trash2 size={14} />
-            Clear log
-          </button>
-        </div>
-        <small>
-          RX {d.rx} chunks · TX {d.tx} writes
-        </small>
-        <div className="log">
-          {d.log.length
-            ? d.log.map((l, i) => (
-                <div key={i}>
-                  {l.time} [{l.dir}] {l.text}
-                </div>
-              ))
-            : "No serial traffic recorded."}
-        </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void d.send(raw);
-            setRaw("");
-          }}
-        >
-          <input
-            value={raw}
-            onChange={(e) => setRaw(e.target.value)}
-            placeholder="Raw serial text"
-            aria-label="Raw serial text"
-          />
-          <button className="ghost" disabled={!d.connected || !raw}>
-            Send
-          </button>
-        </form>
-      </section>
-    </>
   );
 }
 export function Stats({ history }: { history: Match[] }) {
@@ -353,3 +212,4 @@ export function Stats({ history }: { history: Match[] }) {
     </>
   );
 }
+

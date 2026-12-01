@@ -272,7 +272,7 @@ export default function Game({
         </motion.h2>
         <p>
           {!s.simulation
-            ? "Hardware scoring awaits a firmware protocol. Enable simulation in Settings to play."
+            ? "Hardware mode supports component diagnostics. Enable simulation in Settings to play."
             : phase === "over"
               ? message
               : mode.desc}
@@ -345,3 +345,4 @@ export default function Game({
     </div>
   );
 }
+

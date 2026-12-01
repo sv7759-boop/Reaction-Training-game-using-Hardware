@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { GPIO, wireColors } from "./gpio";
+import FirmwareGuide from "./FirmwareGuide";
 import "./hardware.css";
 
 const tabs = [
@@ -75,7 +76,7 @@ const instructions = [
       p +
       " button with a continuity meter. On a four-leg switch, choose contacts that close only when pressed.",
     "Run one contact of each switch to its colour-matched GPIO in the table. Run the other contact to the common ground rail.",
-    "Configure each button GPIO as INPUT_PULLUP in the eventual firmware. Idle reads HIGH and pressing reads LOW.",
+    "The sketch configures each button GPIO as INPUT_PULLUP. Idle reads HIGH and pressing reads LOW.",
   ]),
   [
     "Find each LED anode and cathode using its markings or a diode tester.",
@@ -86,11 +87,12 @@ const instructions = [
     "Read the exact IR module specification. This diagram assumes a 3.3 V compatible supply and output. Confirm both before wiring.",
     "Connect VCC to 3.3 V and GND to the common rail only for a compatible module. Measure the OUT levels independently before connecting the ESP32.",
     "Connect each verified 3.3 V logic OUT to its assigned input. These pins have no internal pull resistors. For an open-collector output use an external pull-up to 3.3 V sized for the module. Level-shift any 5 V output first.",
+    "In Hardware Diagnostics, enable only installed IR channels and select the active level for each sensor. Compare the raw signal with an object present and absent.",
   ],
   [
     "Verify the HC-SR04 variant supports 5 V power and accepts a 3.3 V TRIG signal. Connect its VCC to a verified 5 V rail and its GND to common GND.",
-    "Connect TRIG to the assigned output. From ECHO wire a 1 kΩ resistor to a new divider junction. Fit 2 kΩ from that junction to common GND. Two 1 kΩ resistors in series may form the lower leg.",
-    "Check the divider with the GPIO disconnected. A 5 V echo produces about 3.33 V at the junction. Confirm the peak with suitable test equipment, power off, then connect only the junction to the ECHO GPIO.",
+    "Connect TRIG to its GPIO. Wire ECHO through 1 kΩ (1%) to the divider junction. Fit 1.5 kΩ (1%) from the junction to common GND.",
+    "With the ECHO GPIO disconnected, measure the ESP32 I/O supply and check the divider waveform on an oscilloscope while triggering the sensor. At a 3.3 V I/O supply, target a HIGH between 2.48 V and 3.3 V. Power off before connecting the verified junction to the input.",
   ],
 ];
 const ground = "#a3b1c4",
@@ -116,9 +118,9 @@ function rows(p: Part) {
     ];
   return [
     [io, "HC-SR04 TRIG", "Output"],
-    ["HC-SR04 ECHO", "1 kΩ → divider junction", "Upper leg"],
+    ["HC-SR04 ECHO", "1 kΩ → divider junction", "Upper leg · 1%"],
     ["Divider junction", "GPIO " + GPIO.ultrasonic.echo, "Protected input"],
-    ["Divider junction", "2 kΩ → common GND", "Lower leg"],
+    ["Divider junction", "1.5 kΩ → common GND", "Lower leg · 1%"],
     ["5 V", "HC-SR04 VCC", "Supply"],
     ["HC-SR04 GND", "Common GND", "Return"],
   ];
@@ -154,21 +156,21 @@ function Pin({
     </g>
   );
 }
-function Resistor({ x, y, value }: { x: number; y: number; value: string }) {
+const resistorBands = {
+  "220 Ω": ["#bb3434", "#bb3434", "#764631", "#bc9a48"],
+  "1 kΩ": ["#764631", "#201e20", "#201e20", "#764631", "#764631"],
+  "1.5 kΩ": ["#764631", "#347d4c", "#201e20", "#764631", "#764631"],
+};
+function Resistor({ x, y, value }: { x: number; y: number; value: keyof typeof resistorBands }) {
+  const bands = resistorBands[value];
   return (
     <g transform={`translate(${x} ${y})`}>
       <rect x="-24" y="-6" width="48" height="12" rx="4" fill="#c9b283" />
-      {[-14, -6, 3, 14].map((a, i) => (
+      {bands.map((color, i) => (
         <path
-          key={a}
-          d={`M${a} -6v12`}
-          stroke={
-            (value === "220 Ω"
-              ? ["#bb3434", "#bb3434", "#764631", "#bc9a48"]
-              : value === "1 kΩ"
-                ? ["#764631", "#201e20", "#bb3434", "#bc9a48"]
-                : ["#bb3434", "#201e20", "#bb3434", "#bc9a48"])[i]
-          }
+          key={i}
+          d={`M${i === bands.length - 1 ? 17 : -16 + i * 7} -6v12`}
+          stroke={color}
           strokeWidth="4"
         />
       ))}
@@ -292,7 +294,8 @@ function Circuit({ part: p }: { part: Part }) {
           <text x="438" y="157">
             ECHO
           </text>
-          <Line d="M432 153H378 M330 153H74" c="#7cb5ff" />
+          <Line d="M432 153H378" c={supply} />
+          <Line d="M330 153H74" c="#7cb5ff" />
           <Resistor x={354} y={153} value="1 kΩ" />
           <Pin
             x={74}
@@ -300,9 +303,10 @@ function Circuit({ part: p }: { part: Part }) {
             label={"GPIO " + GPIO.ultrasonic.echo}
             c="#7cb5ff"
           />
-          <Line d="M246 153v37h61 M355 190h79" c={ground} />
+          <Line d="M246 153v37h61" c="#7cb5ff" />
+          <Line d="M355 190h79" c={ground} />
           <circle cx="246" cy="153" r="4" fill="#7cb5ff" />
-          <Resistor x={331} y={190} value="2 kΩ" />
+          <Resistor x={331} y={190} value="1.5 kΩ" />
           <Pin x={434} y={190} label="GND" />
         </g>
       )}
@@ -405,10 +409,15 @@ function Pinout({
     </g>
   );
 }
+function stepId(group: number, step: number) {
+  // Earlier builds used a different divider. Require both revised checks again.
+  return group === 5 && step > 0 ? `5-echo-v2-${step}` : `${group}-${step}`;
+}
 function readChecklist(): string[] {
   try {
     const data = JSON.parse(localStorage.getItem("ra.wiring.checks") || "[]");
-    return Array.isArray(data) ? data.filter((v) => typeof v === "string") : [];
+    const valid = new Set(instructions.flatMap((steps, group) => steps.map((_, i) => stepId(group, i))));
+    return Array.isArray(data) ? data.filter((v) => valid.has(v)) : [];
   } catch {
     return [];
   }
@@ -484,6 +493,7 @@ export default function Hardware() {
             {t}
           </button>
         ))}
+        <a href="#firmware" className="hw-firmware-jump">Firmware &amp; upload</a>
       </div>
       <section
         className={"hw-panel hw-schematic" + (full ? " hw-full" : "")}
@@ -658,8 +668,8 @@ export default function Hardware() {
                   <label key={s}>
                     <input
                       type="checkbox"
-                      checked={checks.includes(g + "-" + i)}
-                      onChange={() => toggle(g + "-" + i)}
+                      checked={checks.includes(stepId(g, i))}
+                      onChange={() => toggle(stepId(g, i))}
                     />
                     <span>{s}</span>
                   </label>
@@ -669,6 +679,14 @@ export default function Hardware() {
           </div>
         </section>
       </div>
+      {(tab === 5 || tab === 6) && (
+        <details className="hw-detail">
+          <summary>How the ECHO divider protects the input</summary>
+          <p>The unloaded divider scales ECHO by 1.5 ÷ (1 + 1.5) = 0.60. A 5.0 V HIGH therefore gives 3.0 V. For an ECHO HIGH of 4.75–5.25 V and independent ±1% resistors, the calculated junction is 2.83–3.18 V. After connecting the verified junction, recheck the loaded waveform with the sketch running.</p>
+          <p>Espressif specifies a HIGH threshold of 0.75 × VDD (2.475 V at 3.3 V) and a maximum HIGH input of VDD + 0.3 V. This design keeps the predicted peak below the nominal 3.3 V rail. Keep the ESP32 powered while driving its inputs. <a href="https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf" target="_blank" rel="noreferrer">ESP32-WROOM-32 datasheet, DC characteristics ↗</a></p>
+        </details>
+      )}
+      <FirmwareGuide />
       <aside className="hw-reference">
         Use a common ground. Never connect a 5 V output directly to an ESP32
         GPIO.{" "}
