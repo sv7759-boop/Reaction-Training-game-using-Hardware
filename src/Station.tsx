@@ -102,7 +102,8 @@ export function SettingsPage({
     </div>
   );
 }
-export function Stats({ history }: { history: Match[] }) {
+export function Stats({ history: matches, simulation }: { history: Match[]; simulation: boolean }) {
+  const history = matches.filter(match => match.simulated === simulation);
   const all = history.flatMap((m) => m.times.flat()),
     avg = (a: number[]) =>
       a.length
@@ -113,7 +114,7 @@ export function Stats({ history }: { history: Match[] }) {
     max = Math.max(...points, 1);
   return (
     <>
-      <p className="stats-note">Browser simulation results</p>
+      <p className="stats-note">{simulation ? "Browser simulation results" : "ESP32 hardware results"}</p>
       <div className="metrics">
         {[
           [Timer, "Average reaction", avg(all)],
@@ -138,7 +139,7 @@ export function Stats({ history }: { history: Match[] }) {
           {points.length ? (
             <svg
               viewBox="0 0 420 150"
-              aria-label="Simulated reaction times in milliseconds"
+              aria-label="Reaction times in milliseconds"
               role="img"
             >
               <path d="M8 130H412M8 75H412M8 20H412" stroke="#29333d" />
@@ -170,7 +171,7 @@ export function Stats({ history }: { history: Match[] }) {
             </svg>
           ) : (
             <p className="empty">
-              Finish a simulated match to chart your response times.
+              Finish a match in this mode to chart your response times.
             </p>
           )}
         </section>
@@ -202,7 +203,7 @@ export function Stats({ history }: { history: Match[] }) {
               <span>
                 {m.names[0]} {m.scores.join(" – ")} {m.names[1]}
               </span>
-              <small>{new Date(m.id).toLocaleDateString()} · Simulated</small>
+              <small>{new Date(m.id).toLocaleDateString()}</small>
             </div>
           ))
         ) : (

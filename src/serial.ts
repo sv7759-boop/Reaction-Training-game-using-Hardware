@@ -13,6 +13,6 @@ export function useDevice(){
      return serial.requestPort();
    });
  };
- return {...data,connected:data.state==="ESP32 verified",busy:data.state==="Connecting"||data.state==="Serial port opened",label:data.state==="ESP32 verified"?"Disconnect":data.state==="Waiting for ESP32 handshake"?"Cancel handshake":"Connect device",toggle,send:session.send,clear:session.clear,clearError:session.clearError};
+ return {...data,connected:data.state==="ESP32 verified",busy:data.state==="Connecting"||data.state==="Serial port opened",label:data.state==="ESP32 verified"?"Disconnect":data.state==="Waiting for ESP32 handshake"?"Cancel handshake":"Connect device",toggle,send:session.send,subscribeGame:session.subscribeGame,clear:session.clear,clearError:session.clearError};
 }
 export type Device=ReturnType<typeof useDevice>;

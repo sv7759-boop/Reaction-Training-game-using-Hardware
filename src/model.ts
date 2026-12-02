@@ -24,7 +24,7 @@ export const modes = [
     gear: "IR sensors",
     difficulty: "Easy",
     color: "#54e9fa",
-    desc: "Break your sensor beam the instant the draw signal appears.",
+    desc: "Trigger your IR sensor as soon as the draw signal appears.",
   },
   {
     id: "precision",
@@ -59,7 +59,7 @@ export type Match = {
   names: string[];
   scores: number[];
   times: number[][];
-  simulated: true;
+  simulated: boolean;
 };
 export function read<T>(key: string, fallback: T): T {
   try {
@@ -75,5 +75,5 @@ export function save(key: string, data: unknown) {
     localStorage.setItem("arena." + key, JSON.stringify(data));
   } catch {}
 }
-export const colors = ["Red", "Green", "Blue", "White"];
-export const inks = ["#ff6878", "#b6ef63", "#59bdff", "#e7ecff"];
+export const colors = ["Red", "Green", "Blue"];
+export const inks = ["#ff6878", "#b6ef63", "#59bdff"];

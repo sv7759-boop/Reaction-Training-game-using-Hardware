@@ -80,7 +80,7 @@ const instructions = [
   ]),
   [
     "Find each LED anode and cathode using its markings or a diode tester.",
-    "Fit a separate 220 Ω series resistor from each assigned GPIO to its LED anode.",
+    "Fit a separate 1 kΩ series resistor from each assigned GPIO to its LED anode.",
     "Connect each cathode to common GND. Verify polarity and resistor values before power-up.",
   ],
   [
@@ -107,7 +107,7 @@ function rows(p: Part) {
     ];
   if (p.kind === "led")
     return [
-      [io, "220 Ω → " + p.name + " anode", "Output"],
+      [io, "1 kΩ → " + p.name + " anode", "Output"],
       [p.name + " cathode", "Common GND", "Return"],
     ];
   if (p.kind === "ir")
@@ -157,7 +157,6 @@ function Pin({
   );
 }
 const resistorBands = {
-  "220 Ω": ["#bb3434", "#bb3434", "#764631", "#bc9a48"],
   "1 kΩ": ["#764631", "#201e20", "#201e20", "#764631", "#764631"],
   "1.5 kΩ": ["#764631", "#347d4c", "#201e20", "#764631", "#764631"],
 };
@@ -210,7 +209,7 @@ function Circuit({ part: p }: { part: Part }) {
           </g>
         ) : (
           <g>
-            <Resistor x={222} y={57} value="220 Ω" />
+            <Resistor x={222} y={57} value="1 kΩ" />
             <path
               d="M332 57v-11h22v11 M334 45v-9a9 9 0 0 1 18 0v9z"
               fill={p.color}
@@ -361,8 +360,9 @@ function Pinout({
       <path d="M335 166h42m-42 6h28" stroke="#698190" />
       <rect x="334" y="289" width="42" height="25" rx="3" fill="#90a1ae" />
       {pins.map(({ p, pin, label }, i) => {
-        const right = i >= 8,
-          y = 54 + (i % 8) * 31,
+        const sideLength = Math.ceil(pins.length / 2);
+        const right = i >= sideLength,
+          y = 54 + (i % sideLength) * 31,
           x = right ? 419 : 291;
         return (
           <g
@@ -411,6 +411,7 @@ function Pinout({
 }
 function stepId(group: number, step: number) {
   // Earlier builds used a different divider. Require both revised checks again.
+  if (group === 3) return `3-led-v2-${step}`;
   return group === 5 && step > 0 ? `5-echo-v2-${step}` : `${group}-${step}`;
 }
 function readChecklist(): string[] {

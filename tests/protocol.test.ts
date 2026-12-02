@@ -3,8 +3,8 @@ import {readFileSync} from "node:fs";
 import {GPIO} from "../src/gpio";
 import {Session,Lines,parse,applyEvent,emptyBoard,type Event} from "../src/protocol";
 const bytes=(s:string)=>new TextEncoder().encode(s);
-const snapshot={type:"status",id:0,running:true,buttons:Array(8).fill(false),leds:Array(4).fill(false),enabled:[true,false],high:[false,false],raw:[1,0]} as const;
-const ready=(id:number)=>({type:"ready",device:"reaction-arena",firmware:"1.0.0",protocol:1,id});
+const snapshot={type:"status",id:0,running:true,buttons:Array(6).fill(false),leds:Array(3).fill(false),enabled:[true,false],high:[false,false],raw:[1,0]} as const;
+const ready=(id:number)=>({type:"ready",device:"reaction-arena",firmware:"1.0.0",protocol:2,id});
 afterEach(()=>vi.useRealTimers());
 function mockPort(onWrite?: (line:string)=>Promise<void>|undefined){
  let wire!:ReadableStreamDefaultController<Uint8Array>;const writes:string[]=[];
@@ -33,10 +33,30 @@ it("requires a correlated handshake, ignores malformed data, sends LED commands 
  m.rx({...snapshot,id:JSON.parse(m.writes.at(-1)!).id});await flush();s.send("led",{index:1,on:true});await flush();
  const led=JSON.parse(m.writes.at(-1)!);expect(led).toMatchObject({cmd:"led",index:1,on:true});expect(m.writes.at(-1)).toMatch(/\n$/);
  expect(s.get().board.leds[1]).toBe(false);
- m.rx({type:"ack",id:led.id});m.rx({...snapshot,leds:[false,true,false,false]});await flush();expect(s.get().board.leds[1]).toBe(true);
+ m.rx({type:"ack",id:led.id});m.rx({...snapshot,leds:[false,true,false]});await flush();expect(s.get().board.leds[1]).toBe(true);
  await s.disconnect();expect(m.p.close).toHaveBeenCalledOnce();expect(m.p.readable.locked||m.p.writable.locked).toBe(false);expect(s.get().board.synced).toBe(false);
 });
 it("handles cancelled selection without a communication error",async()=>{const s=new Session();await s.connect(async()=>{throw new DOMException("cancelled","NotFoundError")});expect(s.get().state).toBe("Disconnected");expect(s.get().error).toBe("")});
+it("routes round events to gameplay without changing the diagnostic input counters",async()=>{
+ const m=mockPort(),s=new Session(),receive=vi.fn();
+ s.subscribeGame(receive);
+ await s.connect(async()=>m.p);
+ m.rx(ready(JSON.parse(m.writes[0]).id));
+ await flush();
+ m.rx(snapshot);
+ s.send("game_start",{roundId:42,mode:"reflex",round:1,level:0});
+ await flush();
+ const start=JSON.parse(m.writes.at(-1)!);
+ expect(start).toMatchObject({cmd:"game_start",roundId:42});
+ m.rx({type:"ack",id:start.id});
+ m.rx({type:"game_phase",roundId:42,phase:"go",color:2,us:555});
+ const press={type:"pressed",roundId:42,index:2,us:120555};
+ m.rx(press);await flush();
+ expect(receive).toHaveBeenCalledTimes(2);
+ expect(receive).toHaveBeenLastCalledWith(press);
+ expect(s.get().board.buttons[2].count).toBe(0);
+ await s.close();
+});
 it("keeps the serial link open until the stop write completes",async()=>{
  vi.useFakeTimers();
  let finishWrite!:()=>void;
@@ -56,7 +76,7 @@ it("keeps the serial link open until the stop write completes",async()=>{
 it("recovers from cable loss and verifies a fresh port on reconnect",async()=>{const s=new Session(),m=mockPort();await s.connect(async()=>m.p);m.rx(ready(JSON.parse(m.writes[0]).id));await flush();m.drop();await flush();expect(s.get().state).toBe("Communication error");const next=mockPort();await s.connect(async()=>next.p);next.rx(ready(JSON.parse(next.writes[0]).id));await flush();expect(s.get().state).toBe("ESP32 verified");await s.close()});
 it("retries across board reset, then times out and releases the port",async()=>{vi.useFakeTimers();const s=new Session(),m=mockPort();await s.connect(async()=>m.p);await vi.advanceTimersByTimeAsync(2200);expect(m.writes.length).toBeGreaterThan(1);await vi.advanceTimersByTimeAsync(8100);expect(s.get().error).toMatch(/Handshake timed out/);expect(m.p.close).toHaveBeenCalledOnce()});
 it("times out an unacknowledged command on an open but unresponsive port",async()=>{vi.useFakeTimers();const s=new Session(),m=mockPort();await s.connect(async()=>m.p);m.rx(ready(JSON.parse(m.writes[0]).id));await flush();await vi.advanceTimersByTimeAsync(4000);expect(s.get().state).toBe("Communication error");expect(s.get().error).toContain("response timed out")});
-it("rejects an incompatible protocol",async()=>{const s=new Session(),m=mockPort();await s.connect(async()=>m.p);m.rx({...ready(JSON.parse(m.writes[0]).id),protocol:2});await flush();expect(s.get().state).toBe("Communication error");await s.close()});
+it("rejects an incompatible protocol",async()=>{const s=new Session(),m=mockPort();await s.connect(async()=>m.p);m.rx({...ready(JSON.parse(m.writes[0]).id),protocol:1});await flush();expect(s.get().state).toBe("Communication error");await s.close()});
 it("matches the frontend GPIO assignments to the downloadable sketch",()=>{
  const ino=readFileSync(new URL("../firmware/ReactionArena/ReactionArena.ino",import.meta.url),"utf8");
  for(const [name,pins] of Object.entries({BUTTONS:[...Object.values(GPIO.player1),...Object.values(GPIO.player2)],LEDS:Object.values(GPIO.leds),IR:Object.values(GPIO.ir)})){

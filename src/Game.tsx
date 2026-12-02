@@ -92,7 +92,7 @@ export default function Game({
         length:
           mode.id === "memory" ? 2 + Math.max(0, level) + Math.min(n, 3) : 1,
       },
-      () => Math.floor(Math.random() * 4),
+      () => Math.floor(Math.random() * colors.length),
     );
     later(() => phaseTo("wait"), 1950);
     later(
@@ -196,14 +196,14 @@ export default function Game({
         ["INPUT", "SELECT"].includes((e.target as HTMLElement).tagName)
       )
         return;
-      const k = "asdfjkl;".indexOf(e.key.toLowerCase());
+      const k = "asdjkl".indexOf(e.key.toLowerCase());
       if (
         k >= 0 &&
         e.key.length === 1 &&
-        (mode.id === "reflex" || mode.id === "memory" || k % 4 === 0)
+        (mode.id === "reflex" || mode.id === "memory" || k % 3 === 0)
       ) {
         e.preventDefault();
-        handler.current(k < 4 ? 0 : 1, k % 4);
+        handler.current(k < 3 ? 0 : 1, k % 3);
       }
     }
     window.addEventListener("keydown", key);
@@ -271,9 +271,7 @@ export default function Game({
                       : message}
         </motion.h2>
         <p>
-          {!s.simulation
-            ? "Hardware mode supports component diagnostics. Enable simulation in Settings to play."
-            : phase === "over"
+          {phase === "over"
               ? message
               : mode.desc}
         </p>
@@ -314,7 +312,7 @@ export default function Game({
                   key={v}
                   onClick={() => input(p, c)}
                 >
-                  {v} <kbd>{"ASDFJKL;"[4 * p + c]}</kbd>
+                  {v} <kbd>{"ASDJKL"[3 * p + c]}</kbd>
                 </button>
               ))}
             </div>
@@ -345,4 +343,3 @@ export default function Game({
     </div>
   );
 }
-

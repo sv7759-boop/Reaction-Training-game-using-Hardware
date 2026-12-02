@@ -5,22 +5,22 @@ import sketch from "../firmware/ReactionArena/ReactionArena.ino?raw";
 
 const fileName = "ReactionArena.ino";
 const downloadUrl = "data:text/plain;charset=utf-8," + encodeURIComponent(sketch);
-const expectedReady = '{"type":"ready","device":"reaction-arena","protocol":1,"firmware":"1.0.0","id":0}';
+const expectedReady = '{"type":"ready","device":"reaction-arena","protocol":2,"firmware":"2.0.0","id":0}';
 
 const firmwareTopics = [
-  ["GPIO initialization", "The firmware sets each LED output LOW at startup and enables internal pull-ups on the eight button inputs. The two IR inputs require defined external logic levels."],
+  ["GPIO initialization", "The firmware sets each LED output LOW at startup and enables internal pull-ups on the six button inputs. The two IR inputs require defined external logic levels."],
   ["Button debouncing", "Each channel tracks its own candidate reading. After 18 ms of stability, the firmware reports a press or release with the time the stable transition began."],
   ["Sensor sampling", "Enable each installed IR channel and set its detection polarity. Diagnostics receives debounced digital levels. The board triggers the ultrasonic sensor every 200 ms, captures echo edges by interrupt and reports a missing echo after 30 ms."],
   ["LED control", "The browser addresses each colour individually or clears the whole bank. The board confirms accepted commands and can report its output state. Check that the physical LED actually lights during its test."],
   ["JSON communication", "The USB serial link carries one JSON object per line at 115200 baud. Commands carry identifiers so the browser can match responses. A compatible handshake verifies the device and protocol version."],
-  ["Reaction timing", "Input events use the board’s 64-bit microsecond timer. The ultrasonic interrupt measures pulse width with unsigned subtraction across a 32-bit timer wrap. Game scoring runs in simulation."],
+  ["Reaction timing", "Input events use the board’s 64-bit microsecond timer. The ultrasonic interrupt measures pulse width with unsigned subtraction across a 32-bit timer wrap. Hardware rounds use the same board clock for the LED cue and input timestamps."],
 ];
 
 const uploadErrors = [
   ["No port appears", "Use a USB data cable. In your operating system, look for the board’s USB-to-serial bridge. Install the driver for the bridge fitted to your development board if needed."],
   ["Failed to connect or timed out", "Select the correct port and board. For boards with BOOT and EN buttons, hold BOOT while the uploader is connecting, tap EN, and release BOOT once writing begins."],
   ["Port busy or access denied", "Disconnect the web console and close other serial applications before uploading. Close Arduino Serial Monitor and Serial Plotter before connecting from the browser."],
-  ["ArduinoJson.h missing", "Open Arduino Library Manager, install ArduinoJson by Benoit Blanchon and select version 7.x, then verify the sketch again."],
+  ["ArduinoJson.h missing", "Open Arduino Library Manager, install ArduinoJson by Benoit Blanchon and select version 7.4.3, then verify the sketch again."],
   ["Serial port opens but verification fails", "Confirm the uploaded sketch and port. At 115200 baud, press EN to check the startup line below. Close the monitor, reconnect from the browser and allow time for the board to reset."],
 ];
 
@@ -65,7 +65,7 @@ export default function FirmwareGuide() {
           <summary>Upload from Arduino IDE</summary>
           <ol>
             <li>Download the sketch into a folder named <code>ReactionArena</code>. Open <code>ReactionArena.ino</code> in Arduino IDE.</li>
-            <li>Under Preferences, add <code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code> to Additional Boards Manager URLs. In Boards Manager, install <b>esp32 by Espressif Systems</b>. In Library Manager, install <b>ArduinoJson 7.x</b> by Benoit Blanchon.</li>
+            <li>Under Preferences, add <code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code> to Additional Boards Manager URLs. In Boards Manager, install <b>esp32 by Espressif Systems 3.3.0</b>. In Library Manager, install <b>ArduinoJson 7.4.3</b> by Benoit Blanchon.</li>
             <li>Connect the board using a USB data cable. Under Tools, select your board and serial port. Use <b>ESP32 Dev Module</b> for a compatible generic classic ESP32-WROOM-32 board. Disconnect the web console, verify the sketch, then choose Upload.</li>
             <li>Open Serial Monitor at <b>115200 baud</b> and press EN to see the expected startup message. Field order may vary.</li>
           </ol>

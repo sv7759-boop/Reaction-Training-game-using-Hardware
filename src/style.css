@@ -1301,3 +1301,13 @@ nav button {
   margin: 0 0 16px;
   color: #aab6c6;
 }
+.hardware-input {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 11px var(--mono);
+}
+.hardware-input.active {
+  background: #263221;
+  color: var(--lime);
+}

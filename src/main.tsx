@@ -34,6 +34,7 @@ import "@fontsource/ibm-plex-mono/400.css";
 import "./style.css";
 import Hardware from "./Hardware";
 import Game from "./Game";
+import HardwareGame from "./HardwareGame";
 import Diagnostics from "./Diagnostics";
 import { SettingsPage, Stats } from "./Station";
 import { useDevice } from "./serial";
@@ -349,9 +350,15 @@ function App() {
             )}
             {page === 1 &&
               (mode ? (
-                <Game
+                s.simulation ? <Game
                   mode={mode}
                   settings={s}
+                  onExit={() => nav(1)}
+                  onFinish={(m) => record((v) => [...v, m])}
+                /> : <HardwareGame
+                  mode={mode}
+                  settings={s}
+                  device={d}
                   onExit={() => nav(1)}
                   onFinish={(m) => record((v) => [...v, m])}
                 />
@@ -360,7 +367,7 @@ function App() {
               ))}
             {page === 2 && <Hardware />}
             {page === 3 && <Diagnostics key={String(s.simulation) + String(d.connected)} s={s} d={d} changeMode={() => set({...s, simulation: !s.simulation})} />}{" "}
-            {page === 4 && <Stats history={history} />}{" "}
+            {page === 4 && <Stats history={history} simulation={s.simulation} />}{" "}
             {page === 5 && <SettingsPage s={s} set={set} d={d} />}
             <footer>
               <span>

@@ -1,6 +1,6 @@
-export const DEVICE = "reaction-arena", VERSION = 1;
-export type Command = "hello"|"status"|"led"|"all"|"start"|"stop"|"sequence"|"ir"|"ping"|"reset";
-type Params = {index?:number;on?:boolean;enabled?:boolean;high?:boolean;protocol?:number};
+export const DEVICE = "reaction-arena", VERSION = 2;
+export type Command = "hello"|"status"|"led"|"all"|"start"|"stop"|"sequence"|"ir"|"ping"|"reset"|"game_start"|"game_stop";
+type Params = {index?:number;on?:boolean;enabled?:boolean;high?:boolean;protocol?:number;roundId?:number;mode?:string;level?:number;round?:number;polarities?:boolean[]};
 export function frame(cmd:Command,id:number,params:Params={}) {
   return JSON.stringify({cmd,id,...params})+"\n";
 }
@@ -19,32 +19,45 @@ export class Lines {
 }
 type Data = Record<string,unknown>;
 type Snapshot={type:"status";id:number;running:boolean;buttons:boolean[];leds:boolean[];enabled:boolean[];high:boolean[];raw:number[]};
+type InputEvent = {type:"pressed"|"released"|"ir";index:number;us:number;raw?:number;roundId?:number};
+type DistanceEvent = {type:"distance";quality:"valid"|"no_echo"|"out_of_range";cm?:number;us:number;roundId?:number};
+type PhaseEvent = {type:"game_phase";roundId:number;us:number;phase:"clear"|"wait"|"show"|"go"|"timeout";color:number;held?:number;sequence?:number[]};
+export type GameEvent = PhaseEvent | ((InputEvent | DistanceEvent) & {roundId:number}) | {type:"game_error";roundId:number;message:string};
 export type Event = Snapshot | {type:"ready";id:number;device:string;protocol:number;firmware:string} |
- {type:"pressed"|"released"|"ir";index:number;us:number;raw?:number} |
- {type:"distance";quality:"valid"|"no_echo"|"out_of_range";cm?:number;us:number} |
+ InputEvent | DistanceEvent | PhaseEvent |
  {type:"pong"|"ack";id:number} | {type:"error";id:number;message:string};
 const uint=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
 const bit=(v:unknown)=>v===0||v===1;
 const bool=(v:unknown)=>typeof v==="boolean";
 const array=(v:unknown,n:number,test:(v:unknown)=>boolean)=>Array.isArray(v)&&v.length===n&&v.every(test);
+const color=(v:unknown)=>uint(v)&&v<3;
+const roundId=(v:unknown)=>uint(v)&&v>0&&v<=0xffffffff;
 export function parse(line:string):Event {
  const d:Data=JSON.parse(line);
  if(!d||typeof d!=="object"||Array.isArray(d))throw Error("Expected a JSON object");
  let valid=false;
  switch(d.type){
  case "ready":valid=uint(d.id)&&typeof d.device==="string"&&uint(d.protocol)&&typeof d.firmware==="string"&&d.firmware.length>0;break;
- case "status":valid=uint(d.id)&&bool(d.running)&&array(d.buttons,8,bool)&&array(d.leds,4,bool)&&array(d.enabled,2,bool)&&array(d.high,2,bool)&&array(d.raw,2,bit);break;
- case "pressed":case "released":valid=uint(d.us)&&uint(d.index)&&d.index<8;break;
+ case "status":valid=uint(d.id)&&bool(d.running)&&array(d.buttons,6,bool)&&array(d.leds,3,bool)&&array(d.enabled,2,bool)&&array(d.high,2,bool)&&array(d.raw,2,bit);break;
+ case "pressed":case "released":valid=uint(d.us)&&uint(d.index)&&d.index<6;break;
  case "ir":valid=uint(d.us)&&uint(d.index)&&d.index<2&&bit(d.raw);break;
  case "distance":valid=uint(d.us)&&(d.quality==="valid"?typeof d.cm==="number"&&d.cm>=2&&d.cm<=400:(d.quality==="no_echo"||d.quality==="out_of_range")&&d.cm===undefined);break;
  case "ack":case "pong":valid=uint(d.id);break;
  case "error":valid=uint(d.id)&&typeof d.message==="string";break;
+ case "game_phase":
+   valid=roundId(d.roundId)&&uint(d.us)&&(d.color===-1||color(d.color))&&
+     ["clear","wait","show","go","timeout"].includes(String(d.phase))&&typeof d.phase==="string"&&
+     (d.phase==="wait"?uint(d.held)&&d.held<64:
+       d.phase==="clear"?d.held===undefined||uint(d.held)&&d.held<4:d.held===undefined)&&
+     (d.sequence===undefined||(d.phase==="go"&&Array.isArray(d.sequence)&&d.sequence.length>0&&d.sequence.length<=8&&d.sequence.every(color)));
+   break;
  }
+ if ("roundId" in d && !roundId(d.roundId)) valid=false;
  if(!valid)throw Error("Unrecognized or invalid firmware frame");
  return d as Event;
 }
 export function emptyBoard(){
- return {synced:false,running:false,buttons:Array.from({length:8},()=>({down:false,count:0,us:null as number|null,cycled:false})),leds:[false,false,false,false],
+ return {synced:false,running:false,buttons:Array.from({length:6},()=>({down:false,count:0,us:null as number|null,cycled:false})),leds:[false,false,false],
  ir:Array.from({length:2},()=>({enabled:false,high:false,raw:0,count:0})),distance:{quality:"unmeasured",cm:null as number|null,seen:false}};
 }
 export type Board=ReturnType<typeof emptyBoard>;
@@ -62,14 +75,16 @@ type Entry={dir:"TX"|"RX"|"SYS";time:string;text:string};
 const initial=()=>({state:"Disconnected" as Link,error:"",firmware:"",board:emptyBoard(),log:[] as Entry[],rx:0,tx:0});
 export class Session{
  private data=initial();private listeners=new Set<()=>void>();
+ private gameListeners=new Set<(event:GameEvent)=>void>();
  get=()=>this.data;
  subscribe=(f:()=>void)=>{this.listeners.add(f);return ()=>{this.listeners.delete(f)}};
+ subscribeGame=(f:(event:GameEvent)=>void)=>{this.gameListeners.add(f);return ()=>{this.gameListeners.delete(f)}};
  private update(v:Partial<ReturnType<typeof initial>>){this.data={...this.data,...v};this.listeners.forEach(f=>f())}
  private note(dir:Entry["dir"],text:string){this.update({log:[...this.data.log.slice(-199),{dir,time:new Date().toLocaleTimeString("en-GB"),text}],rx:this.data.rx+Number(dir==="RX"),tx:this.data.tx+Number(dir==="TX")})}
  clear=()=>this.update({log:[]});clearError=()=>this.update({error:""});
  private reader?:ReadableStreamDefaultReader<Uint8Array>;private writer?:WritableStreamDefaultWriter<Uint8Array>;private port?:Port;
  private epoch=0;private timer?:ReturnType<typeof setInterval>;private next=1;private hello=0;private since=0;private retry=0;
- private pending=new Map<number,{want:string;sent:number;cmd:Command}>();
+ private pending=new Map<number,{want:string;sent:number;cmd:Command;roundId?:number}>();
  private closing?:Promise<void>;
  constructor(private clock=()=>Date.now(),private interval=250){}
  async connect(select:()=>Promise<Port>){
@@ -100,7 +115,7 @@ export class Session{
  send=(cmd:Exclude<Command,"hello">,params:Params={})=>{
    if(this.closing||this.data.state!=="ESP32 verified")return;
    if(this.pending.size>=24){this.update({error:"Waiting for device acknowledgements"});return}
-   const id=this.next++;this.pending.set(id,{cmd,want:cmd==="status"?"status":cmd==="ping"?"pong":"ack",sent:this.clock()});return this.write(cmd,id,params);
+   const id=this.next++;this.pending.set(id,{cmd,want:cmd==="status"?"status":cmd==="ping"?"pong":"ack",sent:this.clock(),roundId:cmd==="game_start"?params.roundId:undefined});return this.write(cmd,id,params);
  };
  private tick(){
    const now=this.clock();
@@ -130,9 +145,15 @@ export class Session{
    }
    if(this.data.state!=="ESP32 verified")return;
    if(e.type==="ready"&&e.id===0){void this.close("ESP32 restarted. Reconnect to verify its new session.");return}
+   if ("roundId" in e && e.roundId !== undefined) {
+     this.gameListeners.forEach(f=>f(e as GameEvent));
+     return;
+   }
    if("id" in e&&e.id>0){
      const req=this.pending.get(e.id);if(!req||(e.type!==req.want&&e.type!=="error"))return;
      this.pending.delete(e.id);
+     if(e.type==="error"&&req.roundId!==undefined)
+       this.gameListeners.forEach(f=>f({type:"game_error",roundId:req.roundId!,message:e.message}));
      if(e.type==="ack"&&req.cmd==="reset")this.update({board:emptyBoard()});
    }
    if(e.type==="error"){this.update({error:e.message});return}
